@@ -54,6 +54,18 @@ type Config struct {
 	// UsageStatisticsEnabled toggles in-memory usage aggregation; when false, usage data is discarded.
 	UsageStatisticsEnabled bool `yaml:"usage-statistics-enabled" json:"usage-statistics-enabled"`
 
+	// UsagePersistenceDir configures the base directory for usage persistence (data stored under usage/).
+	// When empty, the server chooses a default writable location.
+	UsagePersistenceDir string `yaml:"usage-persistence-dir" json:"usage-persistence-dir"`
+
+	// UsagePersistenceIntervalSeconds controls how often usage snapshots are persisted to disk.
+	// <= 0 uses the default interval.
+	UsagePersistenceIntervalSeconds int `yaml:"usage-persistence-interval-seconds" json:"usage-persistence-interval-seconds"`
+
+	// UsageRetentionDays controls how long usage details are retained in persisted snapshots.
+	// <= 0 uses the default retention window.
+	UsageRetentionDays int `yaml:"usage-retention-days" json:"usage-retention-days"`
+
 	// DisableCooling disables quota cooldown scheduling when true.
 	DisableCooling bool `yaml:"disable-cooling" json:"disable-cooling"`
 
@@ -481,6 +493,8 @@ func LoadConfigOptional(configFile string, optional bool) (*Config, error) {
 	cfg.LoggingToFile = false
 	cfg.LogsMaxTotalSizeMB = 0
 	cfg.UsageStatisticsEnabled = false
+	cfg.UsagePersistenceIntervalSeconds = 60
+	cfg.UsageRetentionDays = 365
 	cfg.DisableCooling = false
 	cfg.AmpCode.RestrictManagementToLocalhost = false // Default to false: API key auth is sufficient
 	cfg.RemoteManagement.PanelGitHubRepository = DefaultPanelGitHubRepository

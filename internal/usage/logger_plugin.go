@@ -282,6 +282,18 @@ func (s *RequestStatistics) Snapshot() StatisticsSnapshot {
 	return result
 }
 
+// SnapshotWithRetention returns a snapshot filtered by the cutoff timestamp.
+// When cutoff is zero, it returns the full snapshot.
+func (s *RequestStatistics) SnapshotWithRetention(cutoff time.Time) StatisticsSnapshot {
+	if s == nil {
+		return StatisticsSnapshot{}
+	}
+	if cutoff.IsZero() {
+		return s.Snapshot()
+	}
+	return pruneSnapshot(s.Snapshot(), cutoff)
+}
+
 type MergeResult struct {
 	Added   int64 `json:"added"`
 	Skipped int64 `json:"skipped"`
@@ -461,6 +473,81 @@ func normaliseTokenStats(tokens TokenStats) TokenStats {
 		tokens.TotalTokens = tokens.InputTokens + tokens.OutputTokens + tokens.ReasoningTokens + tokens.CachedTokens
 	}
 	return tokens
+}
+
+func pruneSnapshot(snapshot StatisticsSnapshot, cutoff time.Time) StatisticsSnapshot {
+	if cutoff.IsZero() {
+		return snapshot
+	}
+	result := StatisticsSnapshot{
+		APIs:           make(map[string]APISnapshot),
+		RequestsByDay:  make(map[string]int64),
+		RequestsByHour: make(map[string]int64),
+		TokensByDay:    make(map[string]int64),
+		TokensByHour:   make(map[string]int64),
+	}
+	now := time.Now()
+
+	for apiName, apiSnapshot := range snapshot.APIs {
+		if apiSnapshot.Models == nil {
+			continue
+		}
+		apiResult := APISnapshot{
+			Models: make(map[string]ModelSnapshot),
+		}
+		for modelName, modelSnapshot := range apiSnapshot.Models {
+			if len(modelSnapshot.Details) == 0 {
+				continue
+			}
+			trimmedDetails := make([]RequestDetail, 0, len(modelSnapshot.Details))
+			var modelRequests int64
+			var modelTokens int64
+			for _, detail := range modelSnapshot.Details {
+				timestamp := detail.Timestamp
+				if timestamp.IsZero() {
+					timestamp = now
+					detail.Timestamp = timestamp
+				}
+				if timestamp.Before(cutoff) {
+					continue
+				}
+				detail.Tokens = normaliseTokenStats(detail.Tokens)
+				trimmedDetails = append(trimmedDetails, detail)
+				modelRequests++
+				modelTokens += detail.Tokens.TotalTokens
+
+				result.TotalRequests++
+				if detail.Failed {
+					result.FailureCount++
+				} else {
+					result.SuccessCount++
+				}
+				result.TotalTokens += detail.Tokens.TotalTokens
+
+				dayKey := timestamp.Format("2006-01-02")
+				hourKey := formatHour(timestamp.Hour())
+				result.RequestsByDay[dayKey]++
+				result.TokensByDay[dayKey] += detail.Tokens.TotalTokens
+				result.RequestsByHour[hourKey]++
+				result.TokensByHour[hourKey] += detail.Tokens.TotalTokens
+			}
+			if len(trimmedDetails) == 0 {
+				continue
+			}
+			apiResult.Models[modelName] = ModelSnapshot{
+				TotalRequests: modelRequests,
+				TotalTokens:   modelTokens,
+				Details:       trimmedDetails,
+			}
+			apiResult.TotalRequests += modelRequests
+			apiResult.TotalTokens += modelTokens
+		}
+		if len(apiResult.Models) == 0 {
+			continue
+		}
+		result.APIs[apiName] = apiResult
+	}
+	return result
 }
 
 func formatHour(hour int) string {

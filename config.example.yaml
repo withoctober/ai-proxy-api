@@ -53,6 +53,15 @@ logs-max-total-size-mb: 0
 # When false, disable in-memory usage statistics aggregation
 usage-statistics-enabled: false
 
+# Optional base directory for usage persistence (data stored under usage/). Empty uses default location.
+usage-persistence-dir: ""
+
+# Usage persistence flush interval in seconds. <= 0 uses default.
+usage-persistence-interval-seconds: 60
+
+# Retention window (days) for persisted usage details. <= 0 uses default.
+usage-retention-days: 365
+
 # Proxy URL. Supports socks5/http/https protocols. Example: socks5://user:pass@192.168.1.1:1080/
 proxy-url: ""
 

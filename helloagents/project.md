@@ -25,4 +25,4 @@
 ## 测试与流程
 - **测试:** go test ./...
 - **提交:** 暂未定义统一规范
-- **CI/CD:** Docker 镜像发布到 withoctober/ai-api-proxy
+- **CI/CD:** docker-image workflow 在 tag `v*` 与 `usage` 分支触发，镜像发布到 withoctober/ai-api-proxy
